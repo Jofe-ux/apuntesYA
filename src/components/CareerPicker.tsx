@@ -61,12 +61,12 @@ export function CareerPicker({ universities, careers, universityId, careerId }: 
       {newCareer && (
         <>
           <div>
-            <label className="label" htmlFor="newCareer">Nombre de tu carrera {newUni && <span className="text-ink-3">(opcional)</span>}</label>
-            <input id="newCareer" name="newCareer" className="input" maxLength={100} required={!newUni} placeholder="Ej.: Ingeniería Comercial" />
-          </div>
-          <div>
             <label className="label" htmlFor="newFaculty">Facultad <span className="text-ink-3">(opcional)</span></label>
             <input id="newFaculty" name="newFaculty" className="input" maxLength={100} placeholder="Ej.: Ciencias Económicas" />
+          </div>
+          <div>
+            <label className="label" htmlFor="newCareer">Nombre de tu carrera {newUni && <span className="text-ink-3">(opcional)</span>}</label>
+            <input id="newCareer" name="newCareer" className="input" maxLength={100} required={!newUni} placeholder="Ej.: Ingeniería Comercial" />
           </div>
         </>
       )}

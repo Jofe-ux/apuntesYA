@@ -67,7 +67,7 @@ export default async function Authors() {
           </dl>
 
           {/* Podio */}
-          <div className={`grid gap-3 ${podium.length === 1 ? "sm:grid-cols-1" : podium.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+          <div className={`grid grid-cols-2 gap-3 ${podium.length === 1 ? "sm:grid-cols-1" : podium.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
             {podium.map((a, i) => {
               const p = PODIUM[i];
               const x = info(a.id);
@@ -77,7 +77,7 @@ export default async function Authors() {
                   key={a.id}
                   href={`/usuarios/${a.username}`}
                   style={{ ["--h" as string]: p.hue }}
-                  className={`tone card lift group relative flex flex-col items-center gap-2 p-5 text-center ${i === 0 ? "tone-ring sm:-translate-y-2" : ""}`}
+                  className={`tone card lift group relative flex flex-col items-center gap-2 p-3 text-center sm:p-5 ${i === 0 ? "tone-ring col-span-2 sm:col-span-1 sm:-translate-y-2" : ""}`}
                 >
                   <span className="tone-solid absolute left-3 top-3 flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold">
                     <Icon className="size-3.5" aria-hidden /> {p.label}
@@ -101,13 +101,13 @@ export default async function Authors() {
 
           {/* Resto del ranking: cada fila se abre para ver su mejor material */}
           {rest.length > 0 && (
-            <ol start={4} className="space-y-2">
+            <ol start={4} className="grid grid-cols-2 gap-2 sm:block sm:space-y-2">
               {rest.map((a, k) => {
                 const x = info(a.id);
                 return (
-                  <li key={a.id}>
-                    <details className="card group overflow-hidden" style={{ ["--h" as string]: 255 }}>
-                      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors hover:bg-hover">
+                  <li key={a.id} className="has-[details[open]]:col-span-2">
+                    <details className="card group h-full overflow-hidden" style={{ ["--h" as string]: 255 }}>
+                      <summary className="flex h-full cursor-pointer list-none flex-col items-center gap-2 px-2 py-3 text-center transition-colors hover:bg-hover sm:flex-row sm:gap-3 sm:px-4 sm:text-left">
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-subtle text-sm font-bold text-ink-2">{k + 4}</span>
                         <Avatar username={a.username} hasAvatar={!!a.avatar} size={40} />
                         <span className="min-w-0 flex-1">

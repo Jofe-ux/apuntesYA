@@ -39,6 +39,8 @@ export default async function ProfilePage() {
         </form>
       )}
       <ProfileForm user={{ ...user, hasAvatar: !!user.avatar }} universities={universities} careers={careers} />
+      <EmailStatus email={user.email} verified={!!user.emailVerifiedAt} />
+
       <section className="card space-y-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Mis insignias</h2>
@@ -49,8 +51,6 @@ export default async function ProfilePage() {
         </div>
         <BadgeGrid earned={badges.map((b) => b.code)} showLocked />
       </section>
-
-      <EmailStatus email={user.email} verified={!!user.emailVerifiedAt} />
 
       <SecurityForm />
 
