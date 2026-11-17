@@ -17,7 +17,7 @@ export default async function ProfilePage() {
   const legal = await getLegal();
   const { salesEnabled } = await getSettings();
   const [badges, streak] = await Promise.all([db.userBadge.findMany({ where: { userId: me.id } }), uploadStreak(me.id)]);
-  const [user, { universities, careers }] = await Promise.all([db.user.findUniqueOrThrow({ where: { id: me.id } }), pickerData()]);
+  const [user, { universities, careers }] = await Promise.all([db.user.findUniqueOrThrow({ where: { id: me.id } }), pickerData(me.id)]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

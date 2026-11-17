@@ -11,7 +11,7 @@ import { sendVerificationEmail } from "@/lib/account-mail";
 import { checkPassword, RESERVED_USERNAMES } from "@/lib/password";
 import { fileMatchesExt, IMAGE_EXT } from "@/lib/file-sniff";
 import { HOUR, MINUTE, TOO_MANY, clearHits, consume, isLimited, recordHit } from "@/lib/rate-limit";
-import { validCareer } from "@/lib/careers";
+import { resolveCatalogChoice } from "@/lib/careers";
 import type { FormState } from "./auth";
 
 export async function updateProfile(_: FormState, fd: FormData): Promise<FormState> {
@@ -21,8 +21,6 @@ export async function updateProfile(_: FormState, fd: FormData): Promise<FormSta
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const phone = String(fd.get("phone") ?? "").trim().slice(0, 20) || null;
   const studentId = String(fd.get("studentId") ?? "").trim().slice(0, 30) || null;
-  const universityId = String(fd.get("universityId") ?? "") || null;
-  const careerId = await validCareer(String(fd.get("careerId") ?? "") || null, universityId);
 
   if (!/^[a-z0-9_.]{3,24}$/.test(username))
     return { error: "Usuario inválido (3-24 caracteres: minúsculas, números, . y _)" };
@@ -30,6 +28,10 @@ export async function updateProfile(_: FormState, fd: FormData): Promise<FormSta
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Correo inválido" };
   const clash = await db.user.findFirst({ where: { id: { not: me.id }, OR: [{ username }, { email }] } });
   if (clash) return { error: "Ese usuario o correo ya está en uso" };
+
+  const choice = await resolveCatalogChoice(fd, me.id);
+  if ("error" in choice) return { error: choice.error };
+  const { universityId, careerId } = choice;
 
   let avatar: string | undefined;
   const file = fd.get("avatar");
@@ -102,13 +104,12 @@ export async function acceptTerms() {
   revalidatePath("/perfil");
 }
 
-/** Pantalla de bienvenida: guarda universidad y carrera (ambas opcionales). */
-export async function saveOnboarding(fd: FormData) {
+/** Pantalla de bienvenida: guarda universidad y carrera (existentes o nuevas; ambas opcionales). */
+export async function saveOnboarding(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requireUser();
-  const uni = await db.university.findFirst({ where: { id: String(fd.get("universityId") ?? ""), approved: true }, select: { id: true } });
-  const universityId = uni?.id ?? null;
-  const careerId = await validCareer(String(fd.get("careerId") ?? "") || null, universityId);
-  await db.user.update({ where: { id: me.id }, data: { universityId, careerId } });
+  const choice = await resolveCatalogChoice(fd, me.id);
+  if ("error" in choice) return { error: choice.error };
+  await db.user.update({ where: { id: me.id }, data: { universityId: choice.universityId, careerId: choice.careerId } });
   revalidatePath("/", "layout");
   redirect("/");
 }
