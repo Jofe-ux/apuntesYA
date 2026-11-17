@@ -38,10 +38,19 @@ function transporter() {
 export type MailInput = { to: string; subject: string; html: string; text: string };
 export type MailResult = { ok: true } | { ok: false; error: string };
 
-/** "ApuntesYA <correo@dominio>" → { name, email } */
-function parseFrom(from: string) {
-  const m = from.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
-  return m ? { name: m[1].trim() || "ApuntesYA", email: m[2].trim() } : { name: "ApuntesYA", email: from.trim() };
+/**
+ * Remitente tal como se escribió en MAIL_FROM. Tolera comillas de más (en Render se pegan a veces con las comillas
+ * del .env: "ApuntesYA <correo@dominio>") y espacios.
+ */
+export function normalizeFrom(raw: string) {
+  return raw.trim().replace(/^["']+|["']+$/g, "").trim();
+}
+
+/** "ApuntesYA <correo@dominio>" o solo "correo@dominio" → { name, email } */
+export function parseFrom(from: string) {
+  const v = normalizeFrom(from);
+  const m = v.match(/^"?([^"<]*?)"?\s*<\s*([^>\s]+)\s*>$/);
+  return m ? { name: m[1].trim() || "ApuntesYA", email: m[2].trim() } : { name: "ApuntesYA", email: v };
 }
 
 async function postJson(url: string, headers: Record<string, string>, body: unknown): Promise<MailResult> {
@@ -63,7 +72,7 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
  * Envía un correo y dice cómo salió. Nunca lanza: un correo caído no debe romper la acción del usuario.
  */
 export async function sendMailDetailed(m: MailInput): Promise<MailResult> {
-  const from = process.env.MAIL_FROM ?? "ApuntesYA <no-reply@apuntesya.local>";
+  const from = normalizeFrom(process.env.MAIL_FROM ?? "ApuntesYA <no-reply@apuntesya.local>");
   const provider = mailProvider();
 
   if (provider === "none") {
