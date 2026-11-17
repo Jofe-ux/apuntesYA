@@ -43,7 +43,7 @@ export default async function Credits() {
           <div className="h-2 overflow-hidden rounded-full bg-subtle" role="progressbar" aria-valuemin={0} aria-valuemax={status.dailyFree} aria-valuenow={used}>
             <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${pct}%` }} />
           </div>
-          <p className="mt-2 text-xs text-ink-2">Se renueva a medianoche (hora de Bolivia). Gemini y DeepSeek comparten el mismo cupo, y un resultado que ya estaba generado no gasta consultas.</p>
+          <p className="mt-2 text-xs text-ink-2">Se renueva a medianoche (hora de Bolivia). Todos los motores comparten el mismo cupo, y un resultado que ya estaba generado no gasta consultas.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex items-center gap-3 rounded-lg bg-subtle p-3">

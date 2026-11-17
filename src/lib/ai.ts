@@ -1,11 +1,13 @@
 import "server-only";
 import { z } from "zod";
 
-// Dos proveedores a la vez; el estudiante elige cuál usar. Los dos hablan el formato "chat/completions" de OpenAI.
+// Varios proveedores a la vez; el estudiante elige cuál usar y, si uno falla (cupo agotado, saturado, sin saldo),
+// el sistema prueba automáticamente con otro. Todos hablan el formato "chat/completions" de OpenAI.
 //   GEMINI_API_KEY   (+ GEMINI_MODEL, GEMINI_BASE_URL opcionales)
 //   DEEPSEEK_API_KEY (+ DEEPSEEK_MODEL, DEEPSEEK_BASE_URL opcionales)
-export type ProviderId = "gemini" | "deepseek";
-export const PROVIDER_IDS: ProviderId[] = ["gemini", "deepseek"];
+//   GROQ_API_KEY     (+ GROQ_MODEL, GROQ_BASE_URL opcionales)
+export type ProviderId = "gemini" | "deepseek" | "groq";
+export const PROVIDER_IDS: ProviderId[] = ["gemini", "groq", "deepseek"];
 
 const DEFS: Record<ProviderId, { label: string; where: string; baseUrl: () => string; model: () => string; key: () => string }> = {
   gemini: {
@@ -16,6 +18,13 @@ const DEFS: Record<ProviderId, { label: string; where: string; baseUrl: () => st
     model: () => process.env.GEMINI_MODEL ?? "gemini-flash-lite-latest",
     key: () => process.env.GEMINI_API_KEY ?? "",
   },
+  groq: {
+    label: "Groq (Llama)",
+    where: "Servidores en EE. UU.",
+    baseUrl: () => (process.env.GROQ_BASE_URL ?? "https://api.groq.com/openai/v1").replace(/\/$/, ""),
+    model: () => process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile",
+    key: () => process.env.GROQ_API_KEY ?? "",
+  },
   deepseek: {
     label: "DeepSeek",
     where: "Servidores en China",
@@ -25,18 +34,23 @@ const DEFS: Record<ProviderId, { label: string; where: string; baseUrl: () => st
   },
 };
 
-export const isProvider = (v: unknown): v is ProviderId => v === "gemini" || v === "deepseek";
+export const isProvider = (v: unknown): v is ProviderId => typeof v === "string" && (PROVIDER_IDS as string[]).includes(v);
 export const providerConfigured = (p: ProviderId) => !!DEFS[p].key();
 export const providerInfo = (p: ProviderId) => ({ id: p, label: DEFS[p].label, where: DEFS[p].where, model: DEFS[p].model(), configured: providerConfigured(p) });
 
-export class AiError extends Error {}
+/** `retryable`: el fallo es del proveedor (clave, saldo, cupo, saturación): conviene probar con otro. */
+export class AiError extends Error {
+  constructor(message: string, public retryable = false) {
+    super(message);
+  }
+}
 
 type ChatResult = { content: string; promptTokens: number; completionTokens: number };
 
 async function chat(provider: ProviderId, system: string, user: string, maxTokens: number): Promise<ChatResult> {
   const d = DEFS[provider];
   const key = d.key();
-  if (!key) throw new AiError(`${d.label} no está configurado todavía.`);
+  if (!key) throw new AiError(`${d.label} no está configurado todavía.`, true);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 60_000);
   try {
@@ -59,14 +73,14 @@ async function chat(provider: ProviderId, system: string, user: string, maxToken
     if (!res.ok) {
       // No devolvemos el cuerpo del error al usuario (podría incluir datos de la cuenta)
       console.error(`[ai:${provider}] ${res.status} ${res.statusText}`);
-      if (res.status === 401 || res.status === 403) throw new AiError(`La clave de ${d.label} no es válida. Avisa al administrador.`);
-      if (res.status === 402) throw new AiError(`${d.label} no tiene saldo ahora. Prueba con el otro proveedor o avisa al administrador.`);
-      if (res.status === 429) throw new AiError(`${d.label} está saturado. Inténtalo en un minuto o prueba con el otro proveedor.`);
-      throw new AiError(`${d.label} no pudo responder ahora. Inténtalo de nuevo o prueba con el otro proveedor.`);
+      if (res.status === 401 || res.status === 403) throw new AiError(`La clave de ${d.label} no es válida. Avisa al administrador.`, true);
+      if (res.status === 402) throw new AiError(`${d.label} no tiene saldo ahora. Prueba con el otro proveedor o avisa al administrador.`, true);
+      if (res.status === 429) throw new AiError(`${d.label} está saturado. Inténtalo en un minuto o prueba con el otro proveedor.`, true);
+      throw new AiError(`${d.label} no pudo responder ahora. Inténtalo de nuevo o prueba con el otro proveedor.`, true);
     }
     const data = await res.json();
     const content: string | undefined = data?.choices?.[0]?.message?.content;
-    if (!content) throw new AiError(`${d.label} devolvió una respuesta vacía.`);
+    if (!content) throw new AiError(`${d.label} devolvió una respuesta vacía.`, true);
     return {
       content,
       promptTokens: data?.usage?.prompt_tokens ?? 0,
@@ -74,9 +88,9 @@ async function chat(provider: ProviderId, system: string, user: string, maxToken
     };
   } catch (e) {
     if (e instanceof AiError) throw e;
-    if (e instanceof Error && e.name === "AbortError") throw new AiError(`${d.label} tardó demasiado. Inténtalo de nuevo.`);
+    if (e instanceof Error && e.name === "AbortError") throw new AiError(`${d.label} tardó demasiado. Inténtalo de nuevo.`, true);
     console.error(`[ai:${provider}]`, e instanceof Error ? e.message : e);
-    throw new AiError(`No se pudo contactar a ${d.label}. Inténtalo de nuevo o prueba con el otro proveedor.`);
+    throw new AiError(`No se pudo contactar a ${d.label}. Inténtalo de nuevo o prueba con el otro proveedor.`, true);
   } finally {
     clearTimeout(timer);
   }

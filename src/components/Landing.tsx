@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check, HandCoins, Landmark, Sparkles, Upload, UsersRound } from "lucide-react";
 import { db } from "@/lib/db";
+import { Reveal } from "@/components/Reveal";
 import { CountUp, FeatureTabs, Hero, QuizDemo } from "@/components/LandingClient";
 import { MAX_FILE_MB } from "@/lib/formats";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -70,48 +71,50 @@ export async function Landing() {
         {/* ---------- Cifras reales ---------- */}
         <section aria-label="Cifras de la plataforma" className="border-b border-line bg-surface">
           <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-y-6 px-4 py-8 sm:px-6 md:grid-cols-4">
-            {stats.map(([n, l]) => (
-              <div key={l} className="text-center">
+            {stats.map(([n, l], i) => (
+              <Reveal key={l} delay={i} className="text-center">
                 <dt className="sr-only">{l}</dt>
                 <dd className="text-3xl font-extrabold tracking-tight text-brand-ink sm:text-4xl"><CountUp to={n} /></dd>
                 <dd className="text-sm text-ink-2">{l}</dd>
-              </div>
+              </Reveal>
             ))}
           </dl>
         </section>
 
         {/* ---------- Funciones ---------- */}
         <section id="funciones" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20">
+          <Reveal>
           <h2 className="max-w-2xl text-3xl font-bold tracking-tight text-balance sm:text-4xl">Todo lo que necesitas para estudiar, en un solo lugar</h2>
           <p className="mt-3 max-w-2xl text-ink-2">Pensado para el celular y para conexiones normales. Toca una función para verla.</p>
-          <FeatureTabs />
+          </Reveal>
+          <Reveal delay={2}><FeatureTabs /></Reveal>
         </section>
 
         {/* ---------- Cómo funciona ---------- */}
         <section id="como-funciona" className="scroll-mt-20 border-y border-line bg-surface">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Así de simple</h2>
+            <Reveal><h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Así de simple</h2></Reveal>
             <ol className="mt-10 grid gap-6 md:grid-cols-3">
-              {STEPS.map((s) => (
-                <li key={s.n} className="flex gap-4">
+              {STEPS.map((s, i) => (
+                <Reveal as="li" key={s.n} delay={i + 1} className="flex gap-4">
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#ff8a1f] text-lg font-extrabold text-[#1a1030]">{s.n}</span>
                   <span>
                     <span className="block text-lg font-semibold">{s.title}</span>
                     <span className="mt-1 block text-sm leading-relaxed text-ink-2">{s.text}</span>
                   </span>
-                </li>
+                </Reveal>
               ))}
             </ol>
-            <div className="mt-10 flex flex-wrap gap-3">
+            <Reveal delay={4} className="mt-10 flex flex-wrap gap-3">
               <Link href="/registro" className="btn !min-h-11 !px-6"><Upload className="size-4" aria-hidden /> Empezar ahora</Link>
               <Link href="/explorar" className="btn-ghost !min-h-11 !px-6">Ver apuntes</Link>
-            </div>
+            </Reveal>
           </div>
         </section>
 
         {/* ---------- IA ---------- */}
         <section id="ia" className="mx-auto grid max-w-6xl scroll-mt-20 grid-cols-1 items-center gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-2 [&>*]:min-w-0">
-          <div>
+          <Reveal>
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-brand-ink"><Sparkles className="size-4" aria-hidden /> Estudia con IA</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Convierte cualquier apunte en material de estudio</h2>
             <ul className="mt-6 space-y-3 text-ink-2">
@@ -120,33 +123,33 @@ export async function Landing() {
                 "Quiz de opciones múltiples con explicación",
                 "Tarjetas de estudio para repasar",
                 "Preguntas libres sobre el contenido del apunte",
-                "Eliges el motor: Gemini o DeepSeek",
+                "Varios motores de IA a tu elección",
               ].map((t) => (
                 <li key={t} className="flex items-start gap-2.5"><Check className="mt-0.5 size-5 shrink-0 text-good" aria-hidden /> {t}</li>
               ))}
             </ul>
             <p className="mt-5 text-sm text-ink-3">Consultas gratis cada día; si necesitas más, habrá planes y créditos por QR.</p>
-          </div>
+          </Reveal>
 
-          <QuizDemo />
+          <Reveal delay={2}><QuizDemo /></Reveal>
         </section>
 
         {/* ---------- Comunidad y universidades ---------- */}
         <section className="border-t border-line bg-surface">
           <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1fr_1.1fr] [&>*]:min-w-0">
-            <div>
+            <Reveal>
               <p className="inline-flex items-center gap-2 text-sm font-semibold text-brand-ink"><UsersRound className="size-4" aria-hidden /> Comunidad</p>
               <h2 className="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Una comunidad por universidad</h2>
               <p className="mt-3 text-ink-2">Los estudiantes de tu carrera ya están subiendo lo que les sirvió. Súmate, sigue a los mejores autores y gana insignias por compartir.</p>
               <p className="mt-4 flex items-start gap-2 text-sm text-ink-2"><HandCoins className="mt-0.5 size-5 shrink-0 text-brand-ink" aria-hidden /> Próximamente: vende tus apuntes y cobra por QR bancario.</p>
-            </div>
+            </Reveal>
             <div>
               {unis.length === 0 ? (
                 <p className="text-ink-2">Pronto verás aquí las universidades disponibles.</p>
               ) : (
                 <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {unis.map((u) => (
-                    <li key={u.id}>
+                  {unis.map((u, i) => (
+                    <Reveal as="li" key={u.id} delay={Math.min(i, 5)}>
                       <Link href={`/explorar?universityId=${u.id}`} className="card lift flex items-center gap-3 p-4">
                         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-ink"><Landmark className="size-5" aria-hidden /></span>
                         <span className="min-w-0">
@@ -154,7 +157,7 @@ export async function Landing() {
                           <span className="block text-sm text-ink-2">{u._count.notes} {u._count.notes === 1 ? "apunte" : "apuntes"}</span>
                         </span>
                       </Link>
-                    </li>
+                    </Reveal>
                   ))}
                 </ul>
               )}
@@ -164,20 +167,22 @@ export async function Landing() {
 
         {/* ---------- Preguntas ---------- */}
         <section id="preguntas" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Preguntas frecuentes</h2>
+          <Reveal><h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Preguntas frecuentes</h2></Reveal>
           <div className="mt-8 space-y-2">
-            {FAQ.map(([q, a]) => (
-              <details key={q} className="card p-4">
+            {FAQ.map(([q, a], i) => (
+              <Reveal key={q} delay={i}>
+              <details className="card p-4">
                 <summary className="cursor-pointer font-medium">{q}</summary>
                 <p className="mt-2 text-sm text-ink-2">{a}</p>
               </details>
+              </Reveal>
             ))}
           </div>
         </section>
 
         {/* ---------- Cierre ---------- */}
         <section className="bg-[#070b24] text-white">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between">
+          <Reveal className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Tu próximo parcial empieza hoy</h2>
               <p className="mt-2 text-white/80">Crea tu cuenta gratis o ingresa para seguir donde lo dejaste.</p>
@@ -186,7 +191,7 @@ export async function Landing() {
               <Link href="/registro" className="inline-flex h-12 items-center rounded-lg bg-[#ff8a1f] px-6 font-bold text-[#1a1030] transition-colors hover:bg-[#ffa63d] active:scale-[0.98]">Crear cuenta gratis</Link>
               <Link href="/login" className="inline-flex h-12 items-center rounded-lg border border-white/30 px-6 font-semibold transition-colors hover:bg-white/10">Ingresar</Link>
             </div>
-          </div>
+          </Reveal>
         </section>
       </main>
 

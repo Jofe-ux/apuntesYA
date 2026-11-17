@@ -1,5 +1,6 @@
 "use server";
 
+import { isProvider } from "@/lib/ai";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/auth";
@@ -175,7 +176,9 @@ export async function saveAiProviders(fd: FormData) {
   await setSetting("aiEnabled", fd.get("aiEnabled") === "on" ? "1" : "0");
   await setSetting("aiGemini", fd.get("aiGemini") === "on" ? "1" : "0");
   await setSetting("aiDeepseek", fd.get("aiDeepseek") === "on" ? "1" : "0");
-  await setSetting("aiDefault", text(fd.get("aiDefault")) === "deepseek" ? "deepseek" : "gemini");
+  await setSetting("aiGroq", fd.get("aiGroq") === "on" ? "1" : "0");
+  const def = text(fd.get("aiDefault"));
+  await setSetting("aiDefault", isProvider(def) ? def : "gemini");
   const daily = int(fd, "aiDailyFree", 0, 100);
   if (daily !== null) await setSetting("aiDailyFree", String(daily));
   revalidatePath("/", "layout");

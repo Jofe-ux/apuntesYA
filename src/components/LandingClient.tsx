@@ -202,7 +202,7 @@ const FEATURES: { id: string; icon: typeof Eye; title: string; text: string; dem
     id: "ia",
     icon: Sparkles,
     title: "Estudia con IA",
-    text: "Resumen, quiz y tarjetas de cualquier apunte, con Gemini o DeepSeek a tu elección.",
+    text: "Resumen, quiz y tarjetas de cualquier apunte, con varios motores de IA a tu elección.",
     demo: (
       <div className="space-y-2 text-sm">
         <div className="flex gap-2">

@@ -210,3 +210,15 @@ summary {
 .tone-soft-hover:hover { background: var(--tbh); color: var(--tc); }
 .tone-solid { background: var(--tc); color: var(--canvas); }
 .tone-ring { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tc) 35%, transparent); }
+
+/* ---------- Aparición al hacer scroll (componente Reveal) ---------- */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .reveal {
+    transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: calc(var(--d, 0) * 90ms);
+  }
+  .reveal:not(.in) {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}

@@ -13,7 +13,7 @@ import { extOf } from "@/lib/formats";
 
 export type { AiStatus };
 export type AiResponse =
-  | { ok: true; kind: AiKind; data: unknown; cached: boolean; status: AiStatus }
+  | { ok: true; kind: AiKind; data: unknown; cached: boolean; status: AiStatus; provider?: string; fallbackFrom?: string }
   | { ok: false; error: string; status?: AiStatus };
 
 const KINDS: AiKind[] = ["summary", "quiz", "flashcards", "ask"];
@@ -115,21 +115,36 @@ export async function runAi(noteId: string, kind: AiKind, question?: string, pro
       status: await getAiStatus(me.id),
     };
 
-  // 4) Llamada a la IA; si falla, se devuelve la consulta (no se cobra)
+  // 4) Llamada a la IA. Si el motor elegido falla por causa del proveedor (cupo agotado, saturado, sin saldo,
+  //    clave inválida), se prueba solo con los demás. Si ninguno responde, se devuelve la consulta (no se cobra).
+  const order = [provider, ...providers.list.map((p) => p.id).filter((id) => id !== provider)];
   try {
-    const out = await generate(provider, kind, text.slice(0, PROMPT_CHARS), q);
-    await db.aiUsage.update({ where: { id: usageId }, data: { promptTokens: out.promptTokens, completionTokens: out.completionTokens } });
+    let out: Awaited<ReturnType<typeof generate>> | undefined;
+    let usedProvider = provider;
+    let firstError: unknown;
+    for (const candidate of order) {
+      try {
+        out = await generate(candidate, kind, text.slice(0, PROMPT_CHARS), q);
+        usedProvider = candidate;
+        break;
+      } catch (e) {
+        firstError ??= e;
+        if (!(e instanceof AiError && e.retryable)) throw e;
+      }
+    }
+    if (!out) throw firstError;
+    await db.aiUsage.update({ where: { id: usageId }, data: { provider: usedProvider, promptTokens: out.promptTokens, completionTokens: out.completionTokens } });
     if (kind !== "ask") {
       await db.aiResult.upsert({
-        where: { noteId_kind_provider: { noteId, kind, provider } },
+        where: { noteId_kind_provider: { noteId, kind, provider: usedProvider } },
         update: { content: JSON.stringify(out.data) },
-        create: { noteId, kind, provider, content: JSON.stringify(out.data) },
+        create: { noteId, kind, provider: usedProvider, content: JSON.stringify(out.data) },
       });
     }
     const status = await getAiStatus(me.id);
     await aiNotices(me.id, status);
     revalidatePath("/", "layout"); // actualiza el contador de la barra superior
-    return { ok: true, kind, data: out.data, cached: false, status };
+    return { ok: true, kind, data: out.data, cached: false, status, provider: usedProvider, fallbackFrom: usedProvider !== provider ? provider : undefined };
   } catch (e) {
     await db.aiUsage.delete({ where: { id: usageId } }).catch(() => {});
     if (source === "CREDIT") await db.user.update({ where: { id: me.id }, data: { aiCredits: { increment: 1 } } }).catch(() => {});

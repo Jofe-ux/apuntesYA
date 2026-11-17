@@ -37,7 +37,7 @@ export async function getAiStatus(userId: string): Promise<AiStatus> {
 /** Proveedores que un estudiante puede elegir ahora: con clave configurada Y activados por el admin. */
 export async function availableProviders() {
   const s = await getSettings();
-  const enabled: Record<ProviderId, boolean> = { gemini: s.aiGemini, deepseek: s.aiDeepseek };
+  const enabled: Record<ProviderId, boolean> = { gemini: s.aiGemini, deepseek: s.aiDeepseek, groq: s.aiGroq };
   const list = PROVIDER_IDS.filter((p) => enabled[p] && providerConfigured(p)).map((p) => providerInfo(p));
   const def = list.find((p) => p.id === s.aiDefault)?.id ?? list[0]?.id ?? null;
   return { list, default: def };

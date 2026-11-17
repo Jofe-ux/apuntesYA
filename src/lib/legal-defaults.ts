@@ -53,7 +53,7 @@ Esta sección aplica solo cuando la venta de apuntes esté activada en la plataf
 
 # 7. Inteligencia artificial
 La función "Estudia con IA" genera resúmenes, cuestionarios, tarjetas y respuestas a partir del texto de un apunte.
-- Puedes elegir el motor de IA entre los disponibles (por ejemplo Gemini, de Google, o DeepSeek). Para generar la respuesta, el texto del apunte se envía al proveedor que elijas, que puede estar en otro país.
+- Puedes elegir el motor de IA entre los disponibles (por ejemplo Gemini, de Google; Groq, de EE. UU.; o DeepSeek). Para generar la respuesta, el texto del apunte se envía al proveedor que elijas, que puede estar en otro país.
 - La IA puede equivocarse o inventar datos. Verifica siempre con tus clases y bibliografía. {{nombre}} no garantiza la exactitud de sus resultados.
 - Hay un límite diario gratuito de consultas por usuario. Cuando esté habilitado, puedes comprar créditos sueltos (no vencen) o un plan que sube tu límite diario durante los días indicados. Se pagan por adelantado por QR, un administrador confirma el pago, no se renuevan solos y no son reembolsables. Podemos cambiar los límites y precios para compras futuras.
 - No uses la IA para cometer fraude académico ni para generar contenido prohibido.

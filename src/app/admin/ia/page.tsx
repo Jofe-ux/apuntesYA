@@ -1,19 +1,34 @@
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
-import { PROVIDER_IDS, providerInfo } from "@/lib/ai";
+import { PROVIDER_IDS, isProvider, providerInfo } from "@/lib/ai";
 import { startOfBoliviaDay } from "@/lib/ai-quota";
 import { formatBs } from "@/lib/money";
 import { deleteAiItem, savePack, savePlan, saveAiProviders, seedAiCatalog, setAiSales, toggleAiItem } from "@/actions/aistore";
 
 export const metadata = { title: "IA" };
 
+/** Inicio del día de Google (medianoche de California): cuando se reinicia el cupo diario de Gemini. */
+function startOfPacificDay() {
+  const now = new Date();
+  const pt = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const offset = now.getTime() - pt.getTime();
+  pt.setHours(0, 0, 0, 0);
+  return new Date(pt.getTime() + offset);
+}
+
+const LINKS: Record<string, { label: string; url: string }> = {
+  gemini: { label: "Ver mi cupo real en Google AI Studio", url: "https://aistudio.google.com/usage" },
+  groq: { label: "Ver mi cupo real en Groq", url: "https://console.groq.com/settings/limits" },
+  deepseek: { label: "Ver mi saldo en DeepSeek", url: "https://platform.deepseek.com/usage" },
+};
+
 export default async function AdminAi() {
   await requireAdmin();
   const settings = await getSettings();
   const today = startOfBoliviaDay();
   const week = new Date(today.getTime() - 6 * 86_400_000); // hoy + 6 días anteriores
-  const [todayCount, weekCount, byProvider, cached, packs, plans, topToday, revenue] = await Promise.all([
+  const [todayCount, weekCount, byProvider, cached, packs, plans, topToday, revenue, dayByProvider] = await Promise.all([
     db.aiUsage.count({ where: { createdAt: { gte: today } } }),
     db.aiUsage.count({ where: { createdAt: { gte: week } } }),
     db.aiUsage.groupBy({ by: ["provider"], _count: { _all: true }, _sum: { promptTokens: true, completionTokens: true } }),
@@ -22,9 +37,10 @@ export default async function AdminAi() {
     db.aiPlan.findMany({ orderBy: [{ position: "asc" }, { price: "asc" }] }),
     db.aiUsage.groupBy({ by: ["userId"], where: { createdAt: { gte: today } }, _count: { _all: true }, orderBy: { _count: { userId: "desc" } }, take: 5 }),
     db.aiOrder.aggregate({ where: { status: "PAID" }, _sum: { amount: true }, _count: true }),
+    db.aiUsage.groupBy({ by: ["provider"], where: { createdAt: { gte: startOfPacificDay() } }, _count: { _all: true } }),
   ]);
   const users = await db.user.findMany({ where: { id: { in: topToday.map((t) => t.userId) } }, select: { id: true, username: true } });
-  const enabled = { gemini: settings.aiGemini, deepseek: settings.aiDeepseek };
+  const enabled = { gemini: settings.aiGemini, deepseek: settings.aiDeepseek, groq: settings.aiGroq };
   const total = byProvider.reduce((a, b) => a + b._count._all, 0);
 
   return (
@@ -44,10 +60,10 @@ export default async function AdminAi() {
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Motores disponibles para los estudiantes</legend>
-          <p className="text-xs text-ink-2">El estudiante elige entre los que actives (y tengan clave en .env).</p>
+          <p className="text-xs text-ink-2">El estudiante elige entre los que actives (y tengan clave en las variables de entorno). Si el elegido falla o se queda sin cupo, el sistema prueba solo con otro de esta lista.</p>
           {PROVIDER_IDS.map((id) => {
             const info = providerInfo(id);
-            const key = id === "gemini" ? "aiGemini" : "aiDeepseek";
+            const key = id === "gemini" ? "aiGemini" : id === "groq" ? "aiGroq" : "aiDeepseek";
             return (
               <div key={id} className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-3">
                 <label className="flex flex-1 items-center gap-3">
@@ -171,12 +187,44 @@ export default async function AdminAi() {
         ))}
       </div>
 
+      {/* ---------- Cupo diario de cada motor ---------- */}
+      <section className="card space-y-4 p-5">
+        <div>
+          <h2 className="font-semibold">Cupo de los motores hoy</h2>
+          <p className="text-xs text-ink-2">
+            Google no ofrece una forma automática de saber cuánto cupo gratis te queda; aquí ves cuántas consultas hizo tu web hoy (desde la medianoche de California, cuando Gemini reinicia su cupo).
+            Para ver una barra de avance, define en las variables de entorno el límite que te muestra cada proveedor, por ejemplo <code>GEMINI_DAILY_LIMIT=500</code>.
+          </p>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {PROVIDER_IDS.map((id) => {
+            const info = providerInfo(id);
+            const used = dayByProvider.find((d) => d.provider === id)?._count._all ?? 0;
+            const limit = Number(process.env[`${id.toUpperCase()}_DAILY_LIMIT`]) || 0;
+            const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+            return (
+              <li key={id} className="rounded-xl border border-line p-3">
+                <p className="text-sm font-semibold">{info.label}</p>
+                <p className="mt-1 text-2xl font-extrabold">{used}{limit ? <span className="text-sm font-medium text-ink-2"> / {limit}</span> : null}</p>
+                <p className="text-xs text-ink-2">consultas hoy</p>
+                {limit > 0 && (
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-subtle" role="progressbar" aria-valuenow={used} aria-valuemin={0} aria-valuemax={limit}>
+                    <div className={`h-full rounded-full ${pct >= 90 ? "bg-bad" : pct >= 70 ? "bg-warn" : "bg-good"}`} style={{ width: `${pct}%` }} />
+                  </div>
+                )}
+                <a href={LINKS[id].url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs font-medium text-brand-ink hover:underline">{LINKS[id].label} ↗</a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
       <section className="card space-y-2 p-5 text-sm">
         <h2 className="mb-1 font-semibold">Consumo por motor</h2>
         {byProvider.length === 0 && <p className="text-ink-2">Todavía no hay consultas.</p>}
         {byProvider.map((b) => (
           <p key={b.provider}>
-            <strong>{providerInfo(b.provider === "deepseek" ? "deepseek" : "gemini").label}</strong>: {b._count._all} consultas ·{" "}
+            <strong>{providerInfo(isProvider(b.provider) ? b.provider : "gemini").label}</strong>: {b._count._all} consultas ·{" "}
             {(b._sum.promptTokens ?? 0).toLocaleString("es-BO")} tokens de entrada · {(b._sum.completionTokens ?? 0).toLocaleString("es-BO")} de salida
           </p>
         ))}

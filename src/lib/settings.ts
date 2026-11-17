@@ -8,6 +8,7 @@ export const SETTING_DEFAULTS = {
   aiDailyFree: "5", // consultas gratis por usuario y día
   aiGemini: "1", // el estudiante puede elegir Gemini
   aiDeepseek: "1", // ...o DeepSeek
+  aiGroq: "1", // ...o Groq (Llama)
   aiDefault: "gemini", // proveedor preseleccionado
   aiSalesEnabled: "0", // venta de créditos y planes de IA (apagada al inicio)
   legalName: "ApuntesYA", // nombre del titular que aparece en los textos legales
@@ -52,7 +53,8 @@ async function readSettings() {
     aiDailyFree: Math.min(100, Math.max(0, parseInt(map.aiDailyFree, 10) || 0)),
     aiGemini: map.aiGemini !== "0",
     aiDeepseek: map.aiDeepseek !== "0",
-    aiDefault: map.aiDefault === "deepseek" ? ("deepseek" as const) : ("gemini" as const),
+    aiGroq: map.aiGroq !== "0",
+    aiDefault: (["gemini", "groq", "deepseek"].includes(map.aiDefault) ? map.aiDefault : "gemini") as "gemini" | "groq" | "deepseek",
     aiSalesEnabled: map.aiSalesEnabled === "1",
     legalName: map.legalName.trim() || "ApuntesYA",
     contactEmail: map.contactEmail.trim(),

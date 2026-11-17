@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUp, Landmark, Search, Upload } from "lucide-react";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { cardSelect, getTopAuthors } from "@/lib/queries";
+import { Reveal } from "@/components/Reveal";
 import { Landing } from "@/components/Landing";
 import { Avatar, EmptyState, NoteCard, SectionTitle } from "@/components/ui";
 
@@ -136,7 +137,7 @@ export default async function Home() {
             </Rail>
           )}
 
-          <section>
+          <Reveal as="section">
             <SectionTitle title="Recién subidos" href="/explorar?orden=recientes" />
             {recent.length === 0 ? (
               <EmptyState icon={Upload} title="Todavía no hay apuntes publicados">
@@ -150,7 +151,7 @@ export default async function Home() {
                 {recent.map((n) => <NoteCard key={n.id} note={n} />)}
               </div>
             )}
-          </section>
+          </Reveal>
 
           {viewed.length > 0 && (
             <Rail title="Más vistos" href="/explorar?orden=vistos">
@@ -160,7 +161,7 @@ export default async function Home() {
         </div>
 
         <aside className="space-y-6">
-          <section className="card p-4">
+          <Reveal as="section" className="card p-4">
             <SectionTitle title="Universidades" href="/universidades" linkLabel="Todas" />
             {universities.length === 0 ? (
               <p className="text-sm text-ink-2">El administrador aún no cargó universidades.</p>
@@ -185,10 +186,10 @@ export default async function Home() {
                 ))}
               </ul>
             )}
-          </section>
+          </Reveal>
 
           {exams.length > 0 && (
-            <section className="card p-4">
+            <Reveal as="section" className="card p-4">
               <SectionTitle title="Próximos exámenes" href="/calendario" linkLabel="Calendario" />
               <ul className="space-y-3">
                 {exams.map((e) => (
@@ -204,11 +205,11 @@ export default async function Home() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </Reveal>
           )}
 
           {requests.length > 0 && (
-            <section className="card p-4">
+            <Reveal as="section" className="card p-4">
               <SectionTitle title="Se buscan apuntes" href="/pedidos" linkLabel="Pedidos" />
               <ul className="-mx-2 space-y-0.5">
                 {requests.map((r) => (
@@ -222,11 +223,11 @@ export default async function Home() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </Reveal>
           )}
 
           {authors.length > 0 && (
-            <section className="card p-4">
+            <Reveal as="section" className="card p-4">
               <SectionTitle title="Autores destacados" href="/autores" linkLabel="Ranking" />
               <ol className="-mx-2 space-y-0.5">
                 {authors.map((a, i) => (
@@ -242,11 +243,11 @@ export default async function Home() {
                   </li>
                 ))}
               </ol>
-            </section>
+            </Reveal>
           )}
 
           {subjects.length > 0 && (
-            <section className="card p-4">
+            <Reveal as="section" className="card p-4">
               <SectionTitle title="Materias populares" />
               <div className="flex flex-wrap gap-2">
                 {subjects.map((s) => (
@@ -256,15 +257,15 @@ export default async function Home() {
                   </Link>
                 ))}
               </div>
-            </section>
+            </Reveal>
           )}
 
           {!me && (
-            <section className="card p-4">
+            <Reveal as="section" className="card p-4">
               <h2 className="font-semibold">Comparte tus apuntes</h2>
               <p className="mt-1 text-sm text-ink-2">Crea tu cuenta gratis y ayuda a tus compañeros a estudiar.</p>
               <Link href="/registro" className="btn mt-3 w-full">Crear cuenta</Link>
-            </section>
+            </Reveal>
           )}
         </aside>
       </div>
@@ -275,12 +276,12 @@ export default async function Home() {
 // Carril horizontal con desplazamiento táctil/teclado
 function Rail({ title, href, children }: { title: string; href: string; children: React.ReactNode }) {
   return (
-    <section>
+    <Reveal as="section">
       <SectionTitle title={title} href={href} />
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:gap-4 sm:px-6 [&>*]:w-[44%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-64">
         {children}
       </div>
-    </section>
+    </Reveal>
   );
 }
 

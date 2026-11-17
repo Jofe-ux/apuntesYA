@@ -70,6 +70,10 @@ export function AiPanel({
       if (res.status) setStatus(res.status);
       if (!res.ok) return setError(res.error);
       if (res.cached) setNote("Este resultado ya estaba generado: no gastó tu cupo.");
+      else if (res.fallbackFrom && res.provider) {
+        const name = (id: string) => providers.find((p) => p.id === id)?.label ?? id;
+        setNote(`${name(res.fallbackFrom)} no estaba disponible, así que respondió ${name(res.provider)}. Tu consulta cuenta una sola vez.`);
+      }
       if (kind === "ask") {
         setAnswers((a) => [{ q: q ?? "", a: (res.data as Ask).answer }, ...a]);
         setQuestion("");
