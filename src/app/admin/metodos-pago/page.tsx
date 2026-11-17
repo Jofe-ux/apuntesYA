@@ -17,6 +17,11 @@ export default async function PaymentMethodsPage() {
             Todavía no hay ningún método de pago listo. Sin él, nadie puede comprar aunque la venta esté activada.
           </p>
         )}
+        {s.hasPayment && !s.aiSalesEnabled && !s.salesEnabled && (
+          <p className="rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm text-warn-ink">
+            Tus métodos de pago están listos, pero las ventas están apagadas: los estudiantes solo verán los datos de pago cuando actives la venta de apuntes (Ventas y ganancias) o de créditos y planes de IA (Admin → IA).
+          </p>
+        )}
         <PaymentSettingsForm
           instructions={s.paymentInstructions}
           hasQr={!!s.paymentQr}

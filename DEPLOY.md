@@ -62,16 +62,32 @@ La primera vez GitHub te pide iniciar sesión en el navegador. El repositorio de
    | `ADMIN_EMAIL` | tu correo |
    | `APP_URL` | `https://apuntesya.onrender.com` (ajústalo al nombre que Render te asigne) |
    | `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | tus claves de IA |
-   | `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | tu Gmail y su contraseña de aplicación |
+   | `BREVO_API_KEY`, `MAIL_FROM` | para los correos de verificación: ver "Correos en Render" abajo |
 
 3. **Apply**. Render construye la imagen (≈ 10–15 min la primera vez, por LibreOffice), crea las tablas y arranca.
 4. Abre la dirección `https://….onrender.com`.
+
+## Correos en Render: por qué no llegaban y cómo arreglarlo
+
+**Render gratis bloquea el envío por SMTP** (puertos 25, 465 y 587), así que Gmail por SMTP no funciona allí aunque la contraseña sea correcta: el correo simplemente nunca sale. Dos soluciones:
+
+- **A (gratis): Brevo por HTTPS.** El sistema ya lo soporta.
+  1. Crea cuenta en https://www.brevo.com (gratis, 300 correos al día).
+  2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: agrega el correo desde el que enviarás (por ejemplo tu Gmail) y confírmalo con el código que te llega.
+  3. **SMTP & API → API Keys → Generate a new API key** y copia la clave (`xkeysib-…`).
+  4. En Render → **Environment**: agrega `BREVO_API_KEY` con esa clave y pon `MAIL_FROM` = `ApuntesYA <el-correo-que-verificaste>`. Puedes borrar las variables `SMTP_*`.
+  5. Guarda; Render reinicia. Prueba en **Admin → Correo → Enviar prueba**.
+  Mientras uses un Gmail como remitente, parte de los correos pueden ir a spam. Con tu dominio (SPF/DKIM en Brevo) llegan a la bandeja de entrada.
+- **B (de pago): subir a una instancia de pago de Render** (Starter, 7 USD/mes). Desbloquea los puertos 465/587 y tu Gmail SMTP vuelve a funcionar, y además la web deja de dormirse.
+
+Cuando tengas dominio, también puedes usar Resend (`RESEND_API_KEY` + `MAIL_FROM` con tu dominio).
 
 ## Paso 5 · Primer ingreso y configuración
 
 1. `/login` → usuario `admin` (o tu `ADMIN_USERNAME`) y tu `ADMIN_PASSWORD`.
 2. **Admin → Legal:** correo de contacto.
-3. **Admin → Cobros:** tu QR y/o datos bancarios.
+3. **Admin → Cobros:** tu QR y/o datos bancarios. Luego en **Admin → IA** activa el interruptor "Venta de créditos y planes" (y en Ventas y ganancias el de apuntes de pago): mientras estén apagados, nadie ve planes, paquetes ni datos de pago.
+3b. **Admin → Correo:** envía un correo de prueba y comprueba que llegue.
 4. **Admin → Catálogo:** tu universidad, facultades, carreras y materias.
 5. Prueba con otra cuenta: registro, correo de verificación, subir un apunte, aprobarlo, descargarlo y usar la IA.
 

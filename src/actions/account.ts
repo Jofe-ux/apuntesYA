@@ -19,7 +19,8 @@ export async function resendVerification(): Promise<FormState> {
   if (!consume(`verify:${me.id}`, 3, HOUR)) return { error: TOO_MANY };
   const user = await db.user.findUniqueOrThrow({ where: { id: me.id } });
   if (user.emailVerifiedAt) return { ok: "Tu correo ya está verificado" };
-  await sendVerificationEmail(user);
+  const sent = await sendVerificationEmail(user);
+  if (!sent) return { error: "No pudimos enviar el correo ahora. Inténtalo en unos minutos; si sigue igual, avisa en Sugerencias o por WhatsApp." };
   return { ok: `Te enviamos un enlace a ${user.email}. Revisa también la carpeta de spam.` };
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { login, register, type FormState } from "@/actions/auth";
@@ -80,9 +80,18 @@ export function ProfileForm({
   universities: { id: string; name: string }[];
   careers: { id: string; name: string; universityId: string }[];
 }) {
-  const [state, action] = useActionState<FormState, FormData>(updateProfile, undefined);
+  // Envío manual (sin `action`): React 19 reinicia el formulario tras una acción y vaciaba universidad y carrera
+  const [state, setState] = useState<FormState>();
+  const [pending, start] = useTransition();
   return (
-    <form action={action} className="card space-y-4 p-5">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        start(async () => setState(await updateProfile(undefined, fd)));
+      }}
+      className="card space-y-4 p-5"
+    >
       <h2 className="font-semibold">Mis datos</h2>
       <Alert error={state?.error} ok={state?.ok} />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -105,7 +114,7 @@ export function ProfileForm({
         </div>
         <AvatarPicker username={user.username} hasAvatar={user.hasAvatar} />
       </div>
-      <SubmitButton>Guardar cambios</SubmitButton>
+      <button type="submit" className="btn" disabled={pending}>{pending ? "Guardando…" : "Guardar cambios"}</button>
     </form>
   );
 }

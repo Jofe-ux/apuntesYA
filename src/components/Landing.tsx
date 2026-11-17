@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { Check, HandCoins, Landmark, Sparkles, Upload, UsersRound } from "lucide-react";
+import { Check, HandCoins, Landmark, QrCode, Sparkles, Upload, UsersRound } from "lucide-react";
 import { db } from "@/lib/db";
 import { Reveal } from "@/components/Reveal";
 import { CountUp, FeatureTabs, Hero, QuizDemo } from "@/components/LandingClient";
 import { MAX_FILE_MB } from "@/lib/formats";
+import { getSettings } from "@/lib/settings";
+import { formatBs } from "@/lib/money";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const APPROVED = { status: "APPROVED" } as const;
@@ -34,6 +36,15 @@ export async function Landing() {
     db.subject.findMany({ where: { notes: { some: APPROVED } }, orderBy: { notes: { _count: "desc" } }, take: 4, select: { id: true, name: true } }),
     db.subject.count(),
   ]);
+  // Planes y paquetes de IA: solo se muestran cuando el administrador activó la venta
+  const settings = await getSettings();
+  const [plans, packs] = settings.aiSalesEnabled
+    ? await Promise.all([
+        db.aiPlan.findMany({ where: { active: true }, orderBy: [{ position: "asc" }, { price: "asc" }] }),
+        db.aiPack.findMany({ where: { active: true }, orderBy: [{ position: "asc" }, { price: "asc" }] }),
+      ])
+    : [[], []];
+  const showPricing = plans.length + packs.length > 0;
   const stats = [
     [notes, "apuntes publicados"],
     [unis.length, unis.length === 1 ? "universidad" : "universidades"],
@@ -54,7 +65,7 @@ export async function Landing() {
             </span>
           </Link>
           <nav aria-label="Secciones" className="ml-6 hidden items-center gap-1 text-sm font-medium text-ink-2 md:flex">
-            {[["#funciones", "Funciones"], ["#como-funciona", "Cómo funciona"], ["#ia", "IA"], ["#preguntas", "Preguntas"]].map(([h, l]) => (
+            {[["#funciones", "Funciones"], ["#como-funciona", "Cómo funciona"], ["#ia", "IA"], ...(showPricing ? [["#planes", "Planes"]] : []), ["#preguntas", "Preguntas"]].map(([h, l]) => (
               <a key={h} href={h} className="rounded-lg px-3 py-2 transition-colors hover:bg-hover hover:text-ink">{l}</a>
             ))}
           </nav>
@@ -133,6 +144,63 @@ export async function Landing() {
 
           <Reveal delay={2}><QuizDemo /></Reveal>
         </section>
+
+        {/* ---------- Planes y paquetes de IA ---------- */}
+        {showPricing && (
+          <section id="planes" className="scroll-mt-20 border-t border-line bg-surface">
+            <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+              <Reveal>
+                <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Más consultas de IA cuando las necesites</h2>
+                <p className="mt-3 max-w-2xl text-ink-2">Todos los días tienes consultas gratis. Si se te acaban, elige un plan por días o créditos sueltos que no vencen.</p>
+              </Reveal>
+
+              {plans.length > 0 && (
+                <>
+                  <Reveal><h3 className="mt-10 text-lg font-semibold">Planes</h3></Reveal>
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {plans.map((p, i) => (
+                      <Reveal key={p.id} delay={i}>
+                        <div className="card lift flex h-full flex-col gap-3 p-5">
+                          <h4 className="font-semibold">{p.name}</h4>
+                          <p className="text-sm text-ink-2"><strong className="text-ink">{p.dailyLimit}</strong> consultas por día · {p.days} días</p>
+                          <p className="mt-auto text-3xl font-extrabold">{formatBs(p.price)}</p>
+                          <Link href={`/creditos/plan/${p.id}`} className="btn w-full">Elegir plan</Link>
+                        </div>
+                      </Reveal>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {packs.length > 0 && (
+                <>
+                  <Reveal><h3 className="mt-10 text-lg font-semibold">Créditos sueltos</h3></Reveal>
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {packs.map((p, i) => (
+                      <Reveal key={p.id} delay={i}>
+                        <div className="card lift flex h-full flex-col gap-3 p-5">
+                          <h4 className="font-semibold">{p.name}</h4>
+                          <p className="text-sm text-ink-2"><strong className="text-ink">{p.credits}</strong> consultas · no vencen</p>
+                          <p className="mt-auto text-3xl font-extrabold">{formatBs(p.price)}</p>
+                          <Link href={`/creditos/paquete/${p.id}`} className="btn-ghost w-full">Comprar</Link>
+                        </div>
+                      </Reveal>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {settings.hasPayment && (
+                <Reveal className="mt-8 flex flex-wrap items-center gap-3 text-sm text-ink-2">
+                  <span>Formas de pago:</span>
+                  {settings.hasQr && <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-3 py-1.5 font-medium text-ink"><QrCode className="size-4 text-brand-ink" aria-hidden /> QR bancario</span>}
+                  {settings.hasBank && <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-3 py-1.5 font-medium text-ink"><Landmark className="size-4 text-brand-ink" aria-hidden /> Transferencia ({settings.bankName})</span>}
+                  <span>· Subes tu comprobante y se activa tras la verificación.</span>
+                </Reveal>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* ---------- Comunidad y universidades ---------- */}
         <section className="border-t border-line bg-surface">

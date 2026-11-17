@@ -93,6 +93,17 @@ export default async function AdminAi() {
       </form>
 
       {/* ---------- Venta de créditos y planes ---------- */}
+      {!settings.aiSalesEnabled && packs.length + plans.length > 0 && (
+        <p className="rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm font-medium text-warn-ink">
+          Ya tienes planes y paquetes creados, pero la venta está <strong>desactivada</strong>: por eso los estudiantes no los ven ni en la portada ni en “IA y créditos”. Activa el interruptor de abajo para mostrarlos.
+        </p>
+      )}
+      {settings.aiSalesEnabled && !settings.hasPayment && (
+        <p className="rounded-xl border border-bad/40 bg-bad-soft px-4 py-3 text-sm font-medium text-bad-ink">
+          La venta está activa pero no hay ningún método de pago listo: configúralo en Admin → Cobros o nadie podrá comprar.
+        </p>
+      )}
+
       <form action={setAiSales.bind(null, !settings.aiSalesEnabled)} className="card flex items-center justify-between gap-4 p-5">
         <div className="min-w-0">
           <h2 className="font-semibold">Venta de créditos y planes</h2>
