@@ -1,85 +1,91 @@
-# Publicar ApuntesYA: Render + Neon + Cloudinary
+# Publicar ApuntesYA: Render + Neon + Cloudflare R2
 
-Todo se hace desde páginas web y con una sola subida a GitHub. Los tres servicios tienen plan gratis.
+Todo se hace desde páginas web y con una sola subida a GitHub.
 
-| Pieza | Servicio | Para qué |
-|---|---|---|
-| La web | **Render** | Ejecuta ApuntesYA |
-| Base de datos | **Neon** (PostgreSQL) | Usuarios, apuntes, pagos… |
-| Archivos | **Cloudinary** | PDF, Word, Excel, miniaturas, fotos de perfil, QR |
+| Pieza | Servicio | Para qué | Costo inicial |
+|---|---|---|---|
+| La web | **Render** | Ejecuta ApuntesYA | gratis (se duerme) o 7 USD/mes |
+| Base de datos | **Neon** (PostgreSQL) | Usuarios, apuntes, pagos… | gratis, permanente |
+| Archivos | **Cloudflare R2** | PDF, Word, Excel, miniaturas, fotos, QR | 10 GB gratis, sin cobro por descargas |
 
 > **¿Por qué Render y no Vercel?** Vercel limita cada subida a 4,5 MB y corta las funciones a los pocos segundos; un PDF de apuntes suele pesar más y las miniaturas tardan. Render ejecuta la web como un servidor normal, sin esos límites.
 
-## Planes gratis: lo que debes saber
+## Lo que debes saber de los planes gratis
 
-- **Render gratis** se duerme tras 15 min sin visitas (la primera visita tarda ~30 s en despertar). Con el plan *Starter* (7 USD/mes) no se duerme.
-- **Neon gratis** (0,5 GB) es permanente. Se "adormece" unos segundos cuando no se usa; es normal.
-- **Cloudinary gratis**: 25 GB en total pero **máximo 10 MB por archivo**. Por eso `render.yaml` ya fija ese tope en la web.
-- Sin LibreOffice en Render, las miniaturas de Word/Excel/PowerPoint se dibujan con el texto del documento (PDF e imágenes salen igual de bien).
+- **Render gratis** se duerme tras 15 min sin visitas (la primera visita tarda ~30 s). El plan *Starter* (7 USD/mes) no se duerme.
+- **Neon gratis** (0,5 GB) es permanente; se adormece unos segundos si no se usa.
+- **Cloudflare R2** pide una tarjeta al activarlo, pero el plan gratis (10 GB) no cobra mientras no lo superes.
+
+## LibreOffice: miniaturas fieles de Word, Excel y PowerPoint
+
+Con LibreOffice, la vista previa de un documento se ve **idéntica al original**; sin él se dibuja una hoja con el texto del documento (los PDF y las imágenes salen perfectos en ambos casos).
+
+- **En tu PC (Windows):** ya lo tienes instalado; en `.env` pon `SOFFICE_PATH="C:\Program Files\LibreOffice\program\soffice.exe"`.
+- **En Render:** el proyecto trae un `Dockerfile` que ya instala LibreOffice. Pero LibreOffice consume mucha memoria (≈ 1–2 GB al convertir). En el plan gratis o Starter (512 MB) podría tumbar la web, por eso `render.yaml` lo deja **desactivado** (`DISABLE_LIBREOFFICE=1`) y la web usa el modo texto sin riesgo.
+  Para activarlo: en Render → tu servicio → **Settings → Instance Type → Standard** (2 GB, 25 USD/mes) y en **Environment** cambia `DISABLE_LIBREOFFICE` a `0`.
+- **Alternativa económica:** un VPS de 2 GB (≈ 6 USD/mes) con la misma imagen Docker o con `apt install libreoffice-writer libreoffice-calc libreoffice-impress`.
+
+Mi recomendación: empieza con el modo texto y activa LibreOffice cuando tengas ingresos o muchos usuarios.
 
 ## Paso 1 · Sube el código a GitHub
 
-1. Crea una cuenta en https://github.com y un repositorio **privado** llamado `apuntesya` (vacío).
-2. En la carpeta del proyecto, en una terminal:
-   ```bash
-   git init
-   git add .
-   git commit -m "ApuntesYA"
-   git branch -M main
-   git remote add origin https://github.com/TU_USUARIO/apuntesya.git
-   git push -u origin main
-   ```
-   (Tu `.env`, la carpeta `uploads/` y las bases locales **no se suben**: ya están excluidos.)
+El repositorio ya está preparado (una confirmación hecha, `origin` apuntando a `https://github.com/Jofe-ux/apuntesYA.git`, sin `.env` ni archivos subidos). En la carpeta del proyecto:
 
-## Paso 2 · Crea la base de datos en Neon
+```bash
+git push -u origin main
+```
+La primera vez GitHub te pide iniciar sesión en el navegador. El repositorio debe existir en GitHub (vacío); créalo en https://github.com/new con el nombre `apuntesYA` y márcalo como **privado**.
 
-1. Entra a https://neon.tech → crea cuenta → **Create project**. Nombre `apuntesya`, región **AWS US East (N. Virginia)** (cerca de Render).
-2. En el panel pulsa **Connect** y copia la cadena que empieza con `postgresql://…`. Desactiva el interruptor *Connection pooling* para copiar la conexión **directa**.
+## Paso 2 · Base de datos en Neon
+
+1. https://neon.tech → crea cuenta → **Create project**, nombre `apuntesya`, región **AWS US East (N. Virginia)**.
+2. Pulsa **Connect**, desactiva *Connection pooling* y copia la cadena `postgresql://…`.
 3. Guárdala: es tu `DATABASE_URL`.
 
-## Paso 3 · Crea el almacenamiento en Cloudinary
+## Paso 3 · Archivos en Cloudflare R2
 
-1. Entra a https://cloudinary.com → crea cuenta gratis.
-2. En **Dashboard → Go to API Keys** copia la línea **API environment variable**: `cloudinary://API_KEY:API_SECRET@CLOUD_NAME`.
-3. Guárdala: es tu `CLOUDINARY_URL`.
+1. https://dash.cloudflare.com → crea cuenta → menú **R2 Object Storage** → activa R2 (te pedirá la tarjeta).
+2. **Create bucket**: nombre `apuntesya`, ubicación *Automatic*. Déjalo **privado** (no actives acceso público).
+3. En la página principal de R2 copia tu **Account ID** (→ `R2_ACCOUNT_ID`).
+4. **Manage API tokens → Create API token**: permiso **Object Read & Write**, limitado al bucket `apuntesya`. Copia el **Access Key ID** (→ `R2_ACCESS_KEY_ID`) y el **Secret Access Key** (→ `R2_SECRET_ACCESS_KEY`); el secreto solo se muestra una vez.
 
 ## Paso 4 · Publica en Render
 
-1. Entra a https://render.com → crea cuenta con GitHub.
-2. **New → Blueprint** → elige el repositorio `apuntesya`. Render lee `render.yaml` y te pide los valores:
+1. https://render.com → crea cuenta con GitHub.
+2. **New → Blueprint** → elige el repositorio `apuntesYA`. Render lee `render.yaml` y te pide:
 
    | Variable | Qué poner |
    |---|---|
-   | `DATABASE_URL` | la cadena de Neon (paso 2) |
-   | `CLOUDINARY_URL` | la de Cloudinary (paso 3) |
+   | `DATABASE_URL` | la cadena de Neon |
+   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | los de R2 (el bucket ya es `apuntesya`) |
    | `ADMIN_PASSWORD` | una clave fuerte: **el administrador se crea solo** con ella |
    | `ADMIN_EMAIL` | tu correo |
-   | `APP_URL` | por ahora `https://apuntesya.onrender.com` (ajusta al nombre que te asigne Render) |
+   | `APP_URL` | `https://apuntesya.onrender.com` (ajústalo al nombre que Render te asigne) |
    | `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | tus claves de IA |
    | `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | tu Gmail y su contraseña de aplicación |
 
-3. Pulsa **Apply**. Render instala, crea las tablas (`prisma migrate deploy`), compila y arranca (≈ 5–8 min la primera vez).
-4. Abre la dirección `https://….onrender.com` que te da Render.
+3. **Apply**. Render construye la imagen (≈ 10–15 min la primera vez, por LibreOffice), crea las tablas y arranca.
+4. Abre la dirección `https://….onrender.com`.
 
 ## Paso 5 · Primer ingreso y configuración
 
-1. Ve a `/login` e ingresa con usuario `admin` (o el `ADMIN_USERNAME` que pusiste) y tu `ADMIN_PASSWORD`.
-2. **Admin → Legal:** completa el correo de contacto.
-3. **Admin → Cobros:** carga tu QR y/o los datos de tu cuenta bancaria.
-4. **Admin → Catálogo:** agrega tu universidad, facultades, carreras y materias (o deja que los estudiantes las sugieran).
-5. Prueba con otra cuenta: registro, correo de verificación, subir un apunte, aprobarlo desde el panel, descargarlo y usar la IA.
+1. `/login` → usuario `admin` (o tu `ADMIN_USERNAME`) y tu `ADMIN_PASSWORD`.
+2. **Admin → Legal:** correo de contacto.
+3. **Admin → Cobros:** tu QR y/o datos bancarios.
+4. **Admin → Catálogo:** tu universidad, facultades, carreras y materias.
+5. Prueba con otra cuenta: registro, correo de verificación, subir un apunte, aprobarlo, descargarlo y usar la IA.
 
 ## Paso 6 · Actualizar la web
 
-Cada vez que subas cambios a GitHub, Render se vuelve a desplegar solo:
+Cada `git push` redespliega solo:
 ```bash
 git add . && git commit -m "mejoras" && git push
 ```
 
 ## Cuando compres el dominio
 
-1. En Render: tu servicio → **Settings → Custom Domains → Add** → escribe `tudominio.com` y `www.tudominio.com`.
-2. Render te muestra los registros DNS (un `A`/`ALIAS` y un `CNAME`): créalos en el panel de tu proveedor de dominio. El HTTPS se activa solo.
+1. Render → tu servicio → **Settings → Custom Domains → Add** → `tudominio.com` y `www.tudominio.com`.
+2. Crea en tu proveedor de dominio los registros DNS que Render te muestre; el HTTPS se activa solo.
 3. Cambia `APP_URL` en Render a `https://tudominio.com`.
 4. Dime y te ayudo con cada paso.
 
@@ -91,7 +97,7 @@ npm run db:migrate    # solo la primera vez, crea las tablas
 npx prisma db seed    # opcional: admin y catálogo de ejemplo
 npm run dev           # terminal 2: la web en http://localhost:3000
 ```
-En tu `.env` local usa `DATABASE_URL="postgresql://postgres:postgres@localhost:5433/apuntesya"` y no pongas `CLOUDINARY_URL` (los archivos se guardan en `uploads/`).
+En tu `.env` local: `DATABASE_URL="postgresql://postgres:postgres@localhost:5433/apuntesya"` y sin variables `R2_*` (los archivos se guardan en `uploads/`).
 
 ## Checklist antes de anunciarla
 
@@ -99,9 +105,5 @@ En tu `.env` local usa `DATABASE_URL="postgresql://postgres:postgres@localhost:5
 - [ ] Correo de contacto en Admin → Legal; Términos y Privacidad revisados por un abogado.
 - [ ] Métodos de pago cargados en Admin → Cobros antes de activar la venta.
 - [ ] Probado el flujo completo con una cuenta de estudiante.
-- [ ] Neon: en su panel puedes crear copias (branches) y restaurar a un punto anterior; revisa que esté activado.
+- [ ] Neon: revisa que estén activados sus respaldos (restauración a un punto anterior).
 - [ ] Correo con dominio propio (SPF/DKIM) cuando tengas dominio, para que la verificación no caiga en spam.
-
-## Alternativa: un VPS
-
-Si más adelante quieres más control o menos costo con mucho tráfico, ApuntesYA corre en cualquier VPS Ubuntu (Node 22, `npm ci`, `npx prisma migrate deploy`, `npm run build`, PM2 y Caddy para HTTPS), usando la misma base de Neon y guardando los archivos en disco o en Cloudinary. Con LibreOffice instalado (`apt install libreoffice-writer libreoffice-calc libreoffice-impress`) las miniaturas de Word/Excel salen con el formato real.
