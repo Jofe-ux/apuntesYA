@@ -14,6 +14,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   PENDING: { label: "En revisión", cls: "bg-warn-soft text-warn-ink" },
   PAID: { label: "Confirmado", cls: "bg-good-soft text-good-ink" },
   REJECTED: { label: "Rechazado", cls: "bg-bad-soft text-bad-ink" },
+  REVOKED: { label: "Anulado", cls: "bg-bad-soft text-bad-ink" },
 };
 
 export default async function Credits() {
@@ -120,7 +121,7 @@ export default async function Credits() {
                 <span className="min-w-0">
                   <span className="font-medium">{o.itemName}</span>
                   <span className="ml-2 text-xs text-ink-3">{timeAgo(o.createdAt)}</span>
-                  {o.status === "REJECTED" && o.rejectReason && <span className="block text-xs text-bad-ink">{o.rejectReason}</span>}
+                  {(o.status === "REJECTED" || o.status === "REVOKED") && o.rejectReason && <span className="block text-xs text-bad-ink">{o.rejectReason}</span>}
                 </span>
                 <span className="flex items-center gap-2">
                   <span className="text-ink-2">{formatBs(o.amount)}</span>

@@ -55,26 +55,30 @@ export async function buyAiItem(_: FormState, fd: FormData): Promise<FormState> 
 
 // ============================ Admin: pagos ============================
 
+/** Activa o extiende un plan: si ya tiene uno activo, los días se suman a continuación y el cupo diario es el mayor de los dos. */
+async function extendPlan(userId: string, daily: number, days: number) {
+  const u = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { aiPlanDaily: true, aiPlanUntil: true } });
+  const now = Date.now();
+  const active = !!u.aiPlanUntil && u.aiPlanUntil.getTime() > now;
+  const base = active ? u.aiPlanUntil!.getTime() : now;
+  await db.user.update({
+    where: { id: userId },
+    data: { aiPlanUntil: new Date(base + days * DAY), aiPlanDaily: Math.max(active ? u.aiPlanDaily : 0, daily) },
+  });
+}
+
 export async function confirmAiOrder(id: string) {
   await requireAdmin();
   // updateMany con PENDING evita confirmar dos veces el mismo pedido
   const done = await db.aiOrder.updateMany({ where: { id, status: "PENDING" }, data: { status: "PAID", resolvedAt: new Date() } });
   if (done.count === 0) return;
   const o = await db.aiOrder.findUniqueOrThrow({ where: { id } });
-  const u = await db.user.findUniqueOrThrow({ where: { id: o.userId }, select: { aiPlanDaily: true, aiPlanUntil: true } });
 
   if (o.kind === "CREDITS") {
     await db.user.update({ where: { id: o.userId }, data: { aiCredits: { increment: o.credits } } });
     await notify(o.userId, { type: "PAYMENT", title: `Pago confirmado: +${o.credits} créditos de IA`, body: o.itemName, href: "/creditos" });
   } else {
-    // Si ya tiene un plan activo, los días se suman a continuación; el cupo diario es el mayor de los dos
-    const now = Date.now();
-    const active = !!u.aiPlanUntil && u.aiPlanUntil.getTime() > now;
-    const base = active ? u.aiPlanUntil!.getTime() : now;
-    await db.user.update({
-      where: { id: o.userId },
-      data: { aiPlanUntil: new Date(base + o.planDays * DAY), aiPlanDaily: Math.max(active ? u.aiPlanDaily : 0, o.planDaily) },
-    });
+    await extendPlan(o.userId, o.planDaily, o.planDays);
     await notify(o.userId, { type: "PAYMENT", title: `Plan activado: ${o.planDaily} consultas por día`, body: `${o.itemName} · ${o.planDays} días`, href: "/creditos" });
   }
   revalidatePath("/admin/pagos");
@@ -188,4 +192,57 @@ export async function setAiSales(enabled: boolean) {
   await requireAdmin();
   await setSetting("aiSalesEnabled", enabled ? "1" : "0");
   revalidatePath("/", "layout");
+}
+
+// ============================ Admin: ajustes manuales y anulaciones ============================
+
+/** Regalar o asignar un plan del catálogo a un usuario (por ejemplo si pagó por WhatsApp). No genera ingresos. */
+export async function grantAiPlan(userId: string, fd: FormData) {
+  await requireAdmin();
+  const plan = await db.aiPlan.findUnique({ where: { id: text(fd.get("planId")) } });
+  if (!plan || !(await db.user.findUnique({ where: { id: userId }, select: { id: true } }))) return;
+  await extendPlan(userId, plan.dailyLimit, plan.days);
+  await notify(userId, { type: "PAYMENT", title: `Plan activado: ${plan.dailyLimit} consultas por día`, body: `${plan.name} · ${plan.days} días`, href: "/creditos" });
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/creditos");
+}
+
+/** Termina el plan de un usuario ahora mismo (vuelve al cupo gratis). Sus créditos sueltos no se tocan. */
+export async function cancelAiPlan(userId: string) {
+  await requireAdmin();
+  const u = await db.user.findUnique({ where: { id: userId }, select: { aiPlanUntil: true } });
+  if (!u?.aiPlanUntil) return;
+  await db.user.update({ where: { id: userId }, data: { aiPlanUntil: null, aiPlanDaily: 0 } });
+  await notify(userId, { type: "PAYMENT", title: "Tu plan de IA fue cancelado", body: "Volviste al cupo gratis diario. Escríbenos si es un error.", href: "/creditos" });
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/creditos");
+}
+
+/**
+ * Anula una compra ya confirmada (pago falso, devolución…): revierte lo que dio y la saca de los ingresos.
+ *  - Créditos: se restan los de la compra (si ya gastó algunos, queda en 0, nunca negativo).
+ *  - Plan: se le quitan los días de esa compra; si el plan queda vencido, vuelve al cupo gratis.
+ */
+export async function revokeAiOrder(id: string, fd: FormData) {
+  await requireAdmin();
+  const reason = text(fd.get("reason")).slice(0, 200) || "Compra anulada por el administrador";
+  const done = await db.aiOrder.updateMany({ where: { id, status: "PAID" }, data: { status: "REVOKED", resolvedAt: new Date(), rejectReason: reason } });
+  if (done.count === 0) return;
+  const o = await db.aiOrder.findUniqueOrThrow({ where: { id } });
+  const u = await db.user.findUniqueOrThrow({ where: { id: o.userId }, select: { aiCredits: true, aiPlanUntil: true } });
+
+  if (o.kind === "CREDITS") {
+    await db.user.update({ where: { id: o.userId }, data: { aiCredits: Math.max(0, u.aiCredits - o.credits) } });
+  } else if (u.aiPlanUntil) {
+    const until = u.aiPlanUntil.getTime() - o.planDays * DAY;
+    await db.user.update({
+      where: { id: o.userId },
+      data: until > Date.now() ? { aiPlanUntil: new Date(until) } : { aiPlanUntil: null, aiPlanDaily: 0 },
+    });
+  }
+  await notify(o.userId, { type: "PAYMENT", title: "Compra de IA anulada", body: `${o.itemName} — ${reason}`, href: "/creditos" });
+  revalidatePath("/admin/pagos");
+  revalidatePath("/admin/ganancias");
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/creditos");
 }

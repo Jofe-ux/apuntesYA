@@ -396,7 +396,7 @@ model AiOrder {
   planDaily    Int       @default(0)
   planDays     Int       @default(0)
   amount       Int
-  status       String    @default("PENDING") // PENDING | PAID | REJECTED
+  status       String    @default("PENDING") // PENDING | PAID | REJECTED | REVOKED (anulada tras confirmarse)
   receipt      String
   reference    String?
   rejectReason String?

@@ -2,14 +2,14 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { confirmPurchase, rejectPurchase } from "@/actions/sales";
-import { confirmAiOrder, rejectAiOrder } from "@/actions/aistore";
+import { confirmAiOrder, rejectAiOrder, revokeAiOrder } from "@/actions/aistore";
 import { formatBs } from "@/lib/money";
 
 export default async function PaymentsPage() {
   await requireAdmin();
   const [aiPending, aiRecent] = await Promise.all([
     db.aiOrder.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, include: { user: { select: { username: true, email: true } } } }),
-    db.aiOrder.findMany({ where: { status: { not: "PENDING" } }, orderBy: { resolvedAt: "desc" }, take: 8, include: { user: { select: { username: true } } } }),
+    db.aiOrder.findMany({ where: { status: { not: "PENDING" } }, orderBy: { resolvedAt: "desc" }, take: 15, include: { user: { select: { username: true } } } }),
   ]);
   const [pending, recent] = await Promise.all([
     db.purchase.findMany({
@@ -90,9 +90,29 @@ export default async function PaymentsPage() {
           ))}
         </ul>
         {aiRecent.length > 0 && (
-          <p className="text-xs text-ink-2">
-            Últimos de IA: {aiRecent.map((o) => `@${o.user.username} ${o.itemName} ${formatBs(o.amount)} (${o.status === "PAID" ? "confirmado" : "rechazado"})`).join(" · ")}
-          </p>
+          <div className="card p-4">
+            <h3 className="mb-1 font-semibold">Pagos de IA resueltos</h3>
+            <p className="mb-2 text-xs text-ink-2">Con <strong>Anular</strong> quitas lo que dio una compra ya confirmada (créditos o días de plan) y la sacas de los ingresos; el estudiante recibe un aviso.</p>
+            <ul className="divide-y divide-line text-sm">
+              {aiRecent.map((o) => (
+                <li key={o.id} className="flex flex-wrap items-center gap-2 py-2">
+                  <span className="min-w-0 flex-1">
+                    @{o.user.username} · {o.itemName} · {formatBs(o.amount)}{" "}
+                    <span className={o.status === "PAID" ? "text-good-ink" : "text-bad-ink"}>
+                      ({o.status === "PAID" ? "confirmado" : o.status === "REVOKED" ? "anulado" : "rechazado"})
+                    </span>
+                    {o.status !== "PAID" && o.rejectReason && <span className="block text-xs text-ink-3">{o.rejectReason}</span>}
+                  </span>
+                  {o.status === "PAID" && (
+                    <form action={revokeAiOrder.bind(null, o.id)} className="flex gap-1">
+                      <input name="reason" className="input !w-44 !py-1" placeholder="Motivo (opcional)" maxLength={200} />
+                      <button className="btn-danger">Anular</button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
 

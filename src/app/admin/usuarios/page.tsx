@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Coins, Search, ShieldCheck, ShieldHalf, UserRound } from "lucide-react";
+import { CalendarClock, Coins, Search, ShieldCheck, ShieldHalf, UserRound } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { grantAiCredits, setUserRole, toggleUserActive } from "@/actions/admin";
+import { cancelAiPlan, grantAiPlan } from "@/actions/aistore";
 import { Avatar } from "@/components/Avatar";
 
 const ROLES = [
@@ -23,7 +24,7 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/usu
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 40) : "";
   const rol = typeof sp.rol === "string" && ROLES.some((r) => r.key === sp.rol) ? sp.rol : "";
 
-  const [users, groups] = await Promise.all([
+  const [users, groups, plans] = await Promise.all([
     db.user.findMany({
       where: { ...(rol ? { role: rol } : {}), ...(q ? { OR: [{ username: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }] } : {}) },
       orderBy: { createdAt: "desc" },
@@ -31,7 +32,9 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/usu
       include: { university: { select: { name: true, shortName: true } }, _count: { select: { notes: true } } },
     }),
     db.user.groupBy({ by: ["role"], _count: { _all: true } }),
+    db.aiPlan.findMany({ orderBy: [{ active: "desc" }, { position: "asc" }, { price: "asc" }] }),
   ]);
+  const now = new Date();
   const total = groups.reduce((a, g) => a + g._count._all, 0);
   const countOf = (k: string) => (k ? (groups.find((g) => g.role === k)?._count._all ?? 0) : total);
 
@@ -97,13 +100,34 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/usu
                   </form>
                 )}
                 <form action={grantAiCredits.bind(null, u.id)} className="flex items-center gap-1">
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-subtle px-2 py-1 text-xs font-semibold tabular-nums"><Coins className="size-3.5 text-brand-ink" aria-hidden /> {u.aiCredits}</span>
-                  <input name="credits" type="number" placeholder="+10" aria-label={`Créditos de IA para ${u.username}`} className="input !w-20 !py-1" />
-                  <button className="btn-ghost !min-h-8 !py-1">Dar</button>
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-subtle px-2 py-1 text-xs font-semibold tabular-nums" title="Créditos de IA"><Coins className="size-3.5 text-brand-ink" aria-hidden /> {u.aiCredits}</span>
+                  <input name="credits" type="number" placeholder="+10 / -5" title="Positivo da créditos; negativo los quita" aria-label={`Dar o quitar créditos de IA a ${u.username}`} className="input !w-24 !py-1" />
+                  <button className="btn-ghost !min-h-8 !py-1">Aplicar</button>
                 </form>
                 {u.id !== me.id && (
                   <form action={toggleUserActive.bind(null, u.id)} className="ml-auto">
                     <button className={u.active ? "btn-danger" : "btn-ghost !min-h-8 !py-1 text-xs"}>{u.active ? "Suspender" : "Reactivar"}</button>
+                  </form>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs">
+                {u.aiPlanUntil && u.aiPlanUntil > now ? (
+                  <>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 font-semibold text-brand-ink">
+                      <CalendarClock className="size-3.5" aria-hidden /> Plan: {u.aiPlanDaily}/día hasta el {u.aiPlanUntil.toLocaleDateString("es-BO", { day: "numeric", month: "short" })}
+                    </span>
+                    <form action={cancelAiPlan.bind(null, u.id)}><button className="btn-danger">Cancelar plan</button></form>
+                  </>
+                ) : (
+                  <span className="text-ink-3">Sin plan activo</span>
+                )}
+                {plans.length > 0 && (
+                  <form action={grantAiPlan.bind(null, u.id)} className="ml-auto flex items-center gap-1">
+                    <select name="planId" aria-label={`Plan para ${u.username}`} className="input !w-auto !py-1">
+                      {plans.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.dailyLimit}/día · {p.days} d{p.active ? "" : " (oculto)"}</option>)}
+                    </select>
+                    <button className="btn-ghost !min-h-8 !py-1">Dar plan</button>
                   </form>
                 )}
               </div>
