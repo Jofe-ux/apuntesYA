@@ -1,0 +1,52 @@
+# Plano de despliegue para Render (https://render.com): "New → Blueprint" y selecciona este repositorio.
+# Las claves marcadas sync:false se piden en el panel de Render (no se guardan en Git).
+services:
+  - type: web
+    name: apuntesya
+    runtime: docker       # usa el Dockerfile: incluye LibreOffice
+    plan: free            # LibreOffice necesita ≥ 2 GB de RAM (plan Standard): ver DEPLOY.md
+    region: virginia      # cerca de Neon "AWS US East (N. Virginia)"
+    healthCheckPath: /robots.txt
+    envVars:
+      - key: DATABASE_URL        # cadena de conexión de Neon
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: APP_URL             # https://apuntesya.onrender.com (o tu dominio cuando lo compres)
+        sync: false
+      - key: ADMIN_PASSWORD      # el administrador se crea solo con esta clave
+        sync: false
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_EMAIL
+        sync: false
+      # --- Archivos en Cloudflare R2 ---
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_BUCKET
+        value: apuntesya
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      # --- LibreOffice: 1 = desactivado (planes con poca memoria; usa miniaturas de texto). Pon 0 en el plan Standard ---
+      - key: DISABLE_LIBREOFFICE
+        value: 1
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_SECURE
+        value: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: WHATSAPP_NUMBER
+        value: 59167582749

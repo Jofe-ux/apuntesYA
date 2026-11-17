@@ -1,0 +1,437 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Usuarios ----------
+model User {
+  id         String   @id @default(cuid())
+  username   String   @unique
+  email      String   @unique
+  password   String
+  phone      String?
+  avatar     String?
+  studentId  String? // Nº de registro universitario (opcional)
+  role       String   @default("STUDENT") // STUDENT | MODERATOR | ADMIN
+  active     Boolean  @default(true)
+  sessionVersion Int  @default(0) // se incrementa al cambiar la clave: invalida las sesiones abiertas
+  emailVerifiedAt DateTime? // solo se envían avisos a correos verificados
+  termsAcceptedAt DateTime? // cuándo aceptó los Términos y la Privacidad
+  termsVersion    String?   // versión que aceptó (fecha de última actualización de los textos)
+  aiCredits  Int      @default(0) // créditos de IA comprados u otorgados (se usan al agotar las consultas gratis del día)
+  emailMode  String   @default("IMPORTANT") // sin uso desde que los avisos por correo se quitaron (se conserva para no borrar datos)
+  aiPlanDaily Int     @default(0) // consultas diarias del plan activo (0 = sin plan)
+  aiPlanUntil DateTime? // hasta cuándo vale el plan
+  aiUsage    AiUsage[]
+  aiOrders   AiOrder[]
+  universityId String?
+  university University? @relation(fields: [universityId], references: [id])
+  careerId   String?
+  career     Career?  @relation(fields: [careerId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  notes      Note[]
+  favorites  Favorite[]
+  reports    Report[]
+  purchases   Purchase[]
+  withdrawals Withdrawal[]
+  reviews        Review[]
+  following      Follow[]       @relation("Follower")
+  followers      Follow[]       @relation("Followed")
+  notifications  Notification[]
+  collections    Collection[]
+  requests       NoteRequest[]
+  requestVotes   RequestVote[]
+  badges         UserBadge[]
+  exams          ExamEvent[]
+  feedback       Feedback[]
+}
+
+// ---------- Catálogo académico ----------
+model University {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  shortName String?
+  city      String?
+  approved  Boolean   @default(true)
+  faculties Faculty[]
+  users     User[]
+  notes     Note[]
+  requests  NoteRequest[]
+  exams     ExamEvent[]
+}
+
+model Faculty {
+  id           String     @id @default(cuid())
+  name         String
+  universityId String
+  university   University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  approved     Boolean    @default(true)
+  careers      Career[]
+  notes        Note[]
+
+  @@unique([universityId, name])
+}
+
+model Career {
+  id        String   @id @default(cuid())
+  name      String
+  facultyId String
+  faculty   Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  approved  Boolean  @default(true)
+  subjects  Subject[]
+  notes     Note[]
+  users     User[]
+
+  @@unique([facultyId, name])
+}
+
+model Subject {
+  id       String  @id @default(cuid())
+  name     String
+  semester Int?
+  careerId String
+  career   Career  @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  approved Boolean @default(true) // false = sugerida por un estudiante
+  notes    Note[]
+  requests NoteRequest[]
+  exams    ExamEvent[]
+
+  @@unique([careerId, name])
+}
+
+// ---------- Apuntes ----------
+model Note {
+  id           String   @id @default(cuid())
+  title        String
+  description  String
+  status       String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  rejectReason String?
+  featured     Boolean  @default(false)
+  price        Int      @default(0) // centavos de Bs; 0 = gratis
+  thumbnail    String? // miniatura WebP de la primera página del archivo principal
+  views        Int      @default(0)
+  downloads    Int      @default(0)
+  ratingSum    Int      @default(0) // suma de estrellas (para el promedio sin recalcular)
+  ratingCount  Int      @default(0)
+  requestId    String? // pedido que este apunte responde
+  aiText       String? // texto extraído del apunte para la IA (se calcula una vez)
+  aiResults    AiResult[]
+  createdAt    DateTime @default(now())
+
+  authorId     String
+  author       User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  universityId String
+  university   University @relation(fields: [universityId], references: [id])
+  facultyId    String
+  faculty      Faculty    @relation(fields: [facultyId], references: [id])
+  careerId     String
+  career       Career     @relation(fields: [careerId], references: [id])
+  subjectId    String
+  subject      Subject    @relation(fields: [subjectId], references: [id])
+
+  files     NoteFile[]
+  favorites Favorite[]
+  reports   Report[]
+  purchases Purchase[]
+  reviews   Review[]
+  collectionItems CollectionItem[]
+
+  @@index([status, createdAt])
+  @@index([subjectId])
+}
+
+model NoteFile {
+  id           String @id @default(cuid())
+  noteId       String
+  note         Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  position     Int // 0 = archivo principal
+  originalName String
+  storedName   String
+  mimeType     String
+  size         Int
+}
+
+model Favorite {
+  userId String
+  noteId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note   Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@id([userId, noteId])
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  noteId    String
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason    String
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+// ---------- Ventas (Fase 2) ----------
+// Montos en centavos de Bs. El reparto se fija al crear la compra.
+model Purchase {
+  id            String    @id @default(cuid())
+  noteId        String
+  note          Note      @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  buyerId       String
+  buyer         User      @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  amount        Int
+  authorShare   Int
+  platformShare Int
+  status        String    @default("PENDING") // PENDING | PAID | REJECTED
+  receipt       String // comprobante de pago subido por el comprador
+  reference     String?
+  rejectReason  String?
+  createdAt     DateTime  @default(now())
+  resolvedAt    DateTime?
+
+  @@unique([buyerId, noteId])
+  @@index([status])
+}
+
+model Withdrawal {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount     Int
+  payout     String // dónde pagarle: banco/cuenta/Tigo Money, etc.
+  status     String    @default("PENDING") // PENDING | PAID | REJECTED
+  note       String?
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([status])
+}
+
+// ---------- Comunidad (Fase 2.5) ----------
+model Review {
+  id        String   @id @default(cuid())
+  noteId    String
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int // 1 a 5
+  body      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([noteId, userId])
+  @@index([noteId, createdAt])
+}
+
+model Follow {
+  followerId String
+  follower   User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User     @relation("Followed", fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([followerId, authorId])
+  @@index([authorId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // NOTE_APPROVED | NOTE_REJECTED | NEW_NOTE | REVIEW | FOLLOW | DOWNLOADS | BADGE | REQUEST_DONE | PAYMENT | PAYOUT
+  title     String
+  body      String?
+  href      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read, createdAt])
+}
+
+model Collection {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+  items     CollectionItem[]
+
+  @@unique([userId, name])
+}
+
+model CollectionItem {
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  noteId       String
+  note         Note       @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  addedAt      DateTime   @default(now())
+
+  @@id([collectionId, noteId])
+}
+
+model NoteRequest {
+  id             String      @id @default(cuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  universityId   String?
+  university     University? @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  subjectId      String?
+  subject        Subject?    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  status         String      @default("OPEN") // OPEN | FULFILLED
+  fulfilledNoteId String?
+  createdAt      DateTime    @default(now())
+  votes          RequestVote[]
+
+  @@index([status, createdAt])
+}
+
+model RequestVote {
+  requestId String
+  request   NoteRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, userId])
+}
+
+model UserBadge {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code      String
+  awardedAt DateTime @default(now())
+
+  @@id([userId, code])
+}
+
+model ExamEvent {
+  id           String      @id @default(cuid())
+  title        String
+  date         DateTime
+  universityId String
+  university   University  @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  subjectId    String?
+  subject      Subject?    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdById  String
+  createdBy    User        @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  status       String      @default("APPROVED") // APPROVED | PENDING (los de usuarios nuevos esperan revisión)
+  createdAt    DateTime    @default(now())
+
+  @@index([date])
+  @@index([status])
+}
+
+// ---------- IA (Fase 3) ----------
+// Resultados generales (resumen, quiz, tarjetas) se guardan una vez por apunte: la segunda persona
+// que los pide los recibe al instante y sin gastar tokens ni consultas.
+model AiResult {
+  id        String   @id @default(cuid())
+  noteId    String
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  kind      String // summary | quiz | flashcards
+  provider  String   @default("gemini") // gemini | deepseek: cada uno guarda su propio resultado
+  content   String // JSON validado
+  createdAt DateTime @default(now())
+
+  @@unique([noteId, kind, provider])
+}
+
+model AiUsage {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  noteId           String?
+  kind             String // summary | quiz | flashcards | ask
+  source           String // FREE (cupo diario, incluye el de un plan) | CREDIT (créditos)
+  provider         String   @default("gemini")
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+// ---------- Tienda de IA: créditos prepagados y planes ----------
+model AiPack {
+  id        String   @id @default(cuid())
+  name      String
+  credits   Int // consultas que suma
+  price     Int // centavos de Bs
+  active    Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model AiPlan {
+  id         String   @id @default(cuid())
+  name       String
+  dailyLimit Int // consultas por día mientras dure el plan
+  days       Int // duración (se paga por adelantado, no se renueva solo)
+  price      Int // centavos de Bs
+  active     Boolean  @default(true)
+  position   Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
+// Copia fija de lo que se compró (nombre, créditos, precio): editar o borrar un paquete no altera pedidos viejos.
+model AiOrder {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         String // CREDITS | PLAN
+  itemName     String
+  credits      Int       @default(0)
+  planDaily    Int       @default(0)
+  planDays     Int       @default(0)
+  amount       Int
+  status       String    @default("PENDING") // PENDING | PAID | REJECTED
+  receipt      String
+  reference    String?
+  rejectReason String?
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+
+  @@index([status])
+  @@index([userId, createdAt])
+}
+
+// Sugerencias, ideas y errores que los usuarios envían desde la web
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // BUG | IDEA | OTHER
+  message   String
+  page      String? // página desde donde escribió (opcional)
+  status    String   @default("NEW") // NEW | SEEN | DONE
+  reply     String? // respuesta del admin
+  repliedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
+
+// Una vista por visitante (cuenta o dispositivo) y apunte al día: la fila impide contarla dos veces
+model NoteView {
+  id        String   @id @default(cuid())
+  noteId    String
+  viewer    String // "u:<userId>" con sesión, "d:<id del dispositivo>" sin sesión
+  day       String // día de Bolivia, AAAA-MM-DD
+  createdAt DateTime @default(now())
+
+  @@unique([noteId, viewer, day])
+  @@index([createdAt])
+}

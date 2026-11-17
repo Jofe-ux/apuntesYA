@@ -1,0 +1,61 @@
+{
+  "name": "apuntesya",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "eslint",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
+    "backup": "node scripts/backup.mjs",
+    "thumbs": "tsx --conditions react-server scripts/backfill-thumbnails.ts",
+    "db:dev": "node scripts/dev-db.mjs",
+    "db:migrate": "prisma migrate deploy"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1170.0",
+    "@napi-rs/canvas": "^1.1.1",
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "fflate": "^0.8.3",
+    "jose": "^6.2.17",
+    "lucide-react": "^1.73.0",
+    "next": "16.4.6",
+    "nodemailer": "^10.6.0",
+    "pdfjs-dist": "^6.5.438",
+    "prisma": "^6.19.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/mailparser": "^3.9.0",
+    "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/smtp-server": "^3.5.13",
+    "embedded-postgres": "^18.6.0-beta.19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "mailparser": "^3.14.5",
+    "smtp-server": "^3.21.6",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "^8.0.2"
+    }
+  }
+}
